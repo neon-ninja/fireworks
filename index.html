@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Interactive Fireworks Show</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #020205;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        /* Custom scrollbar for preset list if needed */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="relative h-screen w-screen text-slate-100 flex flex-col justify-between">
+
+    <!-- Canvas Background -->
+    <canvas id="fireworksCanvas" class="absolute inset-0 block w-full h-full z-0 cursor-crosshair"></canvas>
+
+    <!-- Header Panel -->
+    <header class="relative z-10 p-6 flex justify-between items-start pointer-events-none w-full">
+        <div class="pointer-events-auto bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-xl max-w-xs transition-all duration-300 hover:border-violet-500/30">
+            <h1 class="text-xl font-bold bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-400 bg-clip-text text-transparent flex items-center gap-2">
+                <svg class="w-5 h-5 text-pink-500 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                PyroSphere AI
+            </h1>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Click or tap anywhere on the screen to launch custom fireworks. Design shows or cast wishes into the sky using the AI dashboard below.
+            </p>
+        </div>
+
+        <!-- Real-time AI Show HUD (Hidden by default, shown during AI-choreographed shows) -->
+        <div id="aiShowHUD" class="hidden pointer-events-auto bg-violet-950/60 backdrop-blur-md border border-violet-500/30 rounded-2xl p-4 shadow-xl max-w-xs transition-all duration-300">
+            <div class="flex items-center gap-1.5 mb-1 text-xs font-semibold text-violet-300 uppercase tracking-widest">
+                <span class="flex h-2 w-2 rounded-full bg-violet-400 animate-ping"></span>
+                AI Choreography Active
+            </div>
+            <h2 id="hudShowTitle" class="text-sm font-bold text-white">Theme Name</h2>
+            <p id="hudShowDesc" class="text-[11px] text-slate-300 mt-1 leading-normal italic">Analyzing concept...</p>
+            <div class="mt-2 text-[10px] text-violet-400 font-mono flex items-center gap-1" id="hudActiveBurst">
+                <span>Bursting:</span> <span id="hudBurstName" class="text-white">Calculating...</span>
+            </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col gap-2">
+            <!-- Quick Action: Mute / Sound Toggle -->
+            <button id="quickMuteBtn" class="bg-black/40 backdrop-blur-md border border-white/10 p-3 rounded-xl shadow-lg hover:bg-white/10 transition-all active:scale-95 text-slate-300 hover:text-white flex items-center justify-center" title="Toggle Sound">
+                <svg id="soundOnIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <svg id="soundOffIcon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zm10.414-7L12 12m0 0l4 4m-4-4l-4-4m4 4l4-4" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Floating Controller Dashboard (Bottom) -->
+    <footer class="relative z-10 p-6 w-full flex justify-center items-end pointer-events-none">
+        <div class="pointer-events-auto w-full max-w-4xl bg-slate-950/85 backdrop-blur-xl border border-slate-800/80 rounded-3xl p-6 shadow-2xl flex flex-col gap-5">
+            
+            <!-- Dashboard Tab Switcher -->
+            <div class="flex border-b border-slate-800/60 pb-1.5 gap-4">
+                <button id="tabManual" class="text-sm font-semibold text-white border-b-2 border-violet-500 pb-2 px-1 transition-all">
+                    Manual Control Deck
+                </button>
+                <button id="tabAI" class="text-sm font-semibold text-slate-400 hover:text-white pb-2 px-1 transition-all flex items-center gap-1.5">
+                    ✨ AI Cosmic Director
+                </button>
+            </div>
+
+            <!-- TAB 1: MANUAL CONTROLS -->
+            <div id="panelManual" class="grid grid-cols-1 md:grid-cols-3 gap-6 transition-all duration-300">
+                <!-- Group 1: Configuration -->
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                        Physics & Particle Settings
+                    </h3>
+                    <div class="space-y-3 mt-1">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">Particle Density</span>
+                                <span id="valParticleCount" class="text-violet-400 font-mono">120</span>
+                            </div>
+                            <input id="sliderParticleCount" type="range" min="30" max="300" value="120" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-violet-500">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-300">Gravity Effect</span>
+                                <span id="valGravity" class="text-violet-400 font-mono">1.0x</span>
+                            </div>
+                            <input id="sliderGravity" type="range" min="0" max="300" value="100" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-violet-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Group 2: Explosion Style -->
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Burst Geometries
+                    </h3>
+                    <div class="grid grid-cols-2 gap-2 mt-1">
+                        <button id="btnShapeClassic" class="btn-shape bg-violet-600/20 border border-violet-500/30 text-violet-300 hover:bg-violet-600/30 text-xs py-2 px-3 rounded-xl transition-all duration-200 font-medium active:scale-95">
+                            Classic Sphere
+                        </button>
+                        <button id="btnShapeStar" class="btn-shape bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 text-xs py-2 px-3 rounded-xl transition-all duration-200 font-medium active:scale-95">
+                            Star burst
+                        </button>
+                        <button id="btnShapeRing" class="btn-shape bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 text-xs py-2 px-3 rounded-xl transition-all duration-200 font-medium active:scale-95">
+                            Dual Ring
+                        </button>
+                        <button id="btnShapeHeart" class="btn-shape bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 text-xs py-2 px-3 rounded-xl transition-all duration-200 font-medium active:scale-95">
+                            Heart Bloom
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Group 3: Show Settings -->
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        Atmosphere & Presets
+                    </h3>
+                    <div class="flex flex-col gap-2.5 mt-1">
+                        <!-- Auto-Launch Switch -->
+                        <div class="flex items-center justify-between bg-slate-900 border border-slate-800/60 p-2.5 rounded-xl">
+                            <div class="flex flex-col">
+                                <span class="text-xs font-medium text-slate-200">Auto-Show Mode</span>
+                                <span class="text-[10px] text-slate-400">Launches automatically</span>
+                            </div>
+                            <button id="toggleAutoShow" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none bg-slate-700">
+                                <span id="toggleAutoShowKnob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+                            </button>
+                        </div>
+                        <!-- Background Theme Switch -->
+                        <div class="flex items-center justify-between bg-slate-900 border border-slate-800/60 p-2.5 rounded-xl">
+                            <span class="text-xs font-medium text-slate-200">Backdrop</span>
+                            <select id="selectBackdrop" class="bg-slate-950 border border-slate-800 text-xs rounded-lg px-2.5 py-1 text-slate-300 focus:outline-none focus:border-violet-500">
+                                <option value="city">City Skyline</option>
+                                <option value="forest">Mountain Pines</option>
+                                <option value="none">Empty Space</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: AI COSMIC DIRECTOR -->
+            <div id="panelAI" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6 transition-all duration-300">
+                <!-- AI Choreographer Section -->
+                <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between gap-3">
+                    <div>
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-violet-400 flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                            </svg>
+                            AI Show Choreography
+                        </h4>
+                        <p class="text-[11px] text-slate-400 mt-1 leading-normal">
+                            Describe a concept, mood, or a story. Gemini will compose a unique multi-firework sequence with coordinates, thematic colors, custom geometries, and poetic names.
+                        </p>
+                        <textarea id="aiChoreographyInput" placeholder="e.g., A rainy synthwave night in Tokyo, or A deep space supernova nebula..." class="w-full h-16 mt-3 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500 resize-none"></textarea>
+                    </div>
+                    <button id="btnComposeChoreography" class="w-full bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold text-xs py-2.5 px-4 rounded-xl transition-all shadow-lg shadow-violet-900/10 active:scale-95 flex items-center justify-center gap-2">
+                        <span id="spinnerChoreography" class="hidden animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent"></span>
+                        <span id="btnComposeText">✨ Compose AI Choreography</span>
+                    </button>
+                </div>
+
+                <!-- AI Cosmic Wishing Well Section -->
+                <div class="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between gap-3">
+                    <div>
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-pink-400 flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                            </svg>
+                            AI Cosmic Wishing Well
+                        </h4>
+                        <p class="text-[11px] text-slate-400 mt-1 leading-normal">
+                            Whisper a wish or a dream to the sky. Gemini will analyze the sentiment to craft a customized symbolic firework (shape and hue) accompanied by a deep, glowing cosmic blessing floating in the stars.
+                        </p>
+                        <input id="aiWishInput" type="text" placeholder="e.g., May my grandmother stay healthy, or I hope to succeed in my design..." class="w-full mt-3 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-violet-500">
+                    </div>
+                    <button id="btnLaunchWish" class="w-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-semibold text-xs py-2.5 px-4 rounded-xl transition-all shadow-lg shadow-pink-900/10 active:scale-95 flex items-center justify-center gap-2">
+                        <span id="spinnerWish" class="hidden animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent"></span>
+                        <span id="btnWishText">✨ Launch Wish Rocket</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Quick Buttons / Legend -->
+            <div class="border-t border-slate-900 pt-4 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-400">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Click anywhere to launch manually. Tap/Drag works on Mobile.</span>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btnClearCanvas" class="hover:text-white bg-slate-900 border border-slate-800 hover:border-slate-700 py-1.5 px-3 rounded-lg transition-all active:scale-95">
+                        Clear Sky
+                    </button>
+                    <button id="btnTriggerFinale" class="bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 hover:from-amber-400 hover:to-rose-400 font-semibold py-1.5 px-4 rounded-lg transition-all shadow-md active:scale-95">
+                        Grand Finale! 🎇
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- Audio Permission Overlay (Web Audio API requires interaction) -->
+    <div id="audioConsentOverlay" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-950 border border-slate-800 rounded-3xl p-8 max-w-md text-center shadow-2xl flex flex-col items-center gap-5">
+            <div class="w-16 h-16 rounded-full bg-violet-600/10 border border-violet-500/20 flex items-center justify-center text-violet-400 mb-2">
+                <svg class="w-8 h-8 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-bold tracking-tight text-white">Synthesized Soundscapes</h2>
+            <p class="text-sm text-slate-400 leading-relaxed">
+                We've built an interactive, synthesized stereo sound design. Enjoy realistic rocket whistling, crackles, and thundering explosions generated straight in your browser.
+            </p>
+            <div class="flex flex-col w-full gap-2.5 mt-2">
+                <button id="btnAcceptAudio" class="w-full bg-violet-600 hover:bg-violet-500 text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200 shadow-lg shadow-violet-600/20 active:scale-98">
+                    Enable Sound & Start
+                </button>
+                <button id="btnDeclineAudio" class="w-full bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white py-2.5 px-6 rounded-xl transition-all duration-200">
+                    Silent Experience
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Block -->
+    <script>
+        // Setup Canvas
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Gemini API Configuration
+        const apiKey = ""; // Runtime automatically provisions key if left empty
+
+        // Dynamic State
+        const state = {
+            particleDensity: 120,
+            gravityMultiplier: 1.0,
+            currentShape: 'classic', // classic, star, ring, heart
+            autoShow: false,
+            soundEnabled: true,
+            backdrop: 'city',
+            rockets: [],
+            particles: [],
+            ambientFlops: [], // visual skyline flashes
+            floatingTexts: [] // custom floating text messages from wishing well
+        };
+
+        // Resize handler
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ----------------------------------------------------
+        // Web Audio Synthesizer (Dynamic Procedural SFX)
+        // ----------------------------------------------------
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        const Sound = {
+            playLaunch: () => {
+                if (!state.soundEnabled || !audioCtx) return;
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800 + Math.random() * 400, audioCtx.currentTime + 1.2);
+                
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 1.2);
+            },
+            
+            playExplosion: (size = 1.0) => {
+                if (!state.soundEnabled || !audioCtx) return;
+                
+                const playNoise = () => {
+                    const bufferSize = audioCtx.sampleRate * 1.5;
+                    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+                    
+                    const noiseNode = audioCtx.createBufferSource();
+                    noiseNode.buffer = buffer;
+                    
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(200 + Math.random() * 150, audioCtx.currentTime);
+                    filter.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 1.2);
+                    
+                    const gain = audioCtx.createGain();
+                    gain.gain.setValueAtTime(0.3 * size, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+                    
+                    noiseNode.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    noiseNode.start();
+                    noiseNode.stop(audioCtx.currentTime + 1.2);
+                };
+
+                const playThud = () => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.4);
+                    
+                    gain.gain.setValueAtTime(0.5 * size, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+                    
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.45);
+                };
+
+                const playSparkle = () => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(1500 + Math.random() * 1000, audioCtx.currentTime);
+                    
+                    gain.gain.setValueAtTime(0.02, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.8);
+                };
+                
+                playNoise();
+                playThud();
+                if (Math.random() > 0.4) {
+                    setTimeout(playSparkle, 150);
+                    setTimeout(playSparkle, 250);
+                }
+            }
+        };
+
+        // ----------------------------------------------------
+        // Vector and Physics Helpers
+        // ----------------------------------------------------
+        class Rocket {
+            constructor(startX, startY, targetX, targetY, color, shape, customOnExplode = null) {
+                this.x = startX;
+                this.y = startY;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.color = color || `hsl(${Math.random() * 360}, 100%, 65%)`;
+                this.shape = shape || state.currentShape;
+                this.speed = 3 + Math.random() * 4;
+                this.angle = Math.atan2(targetY - startY, targetX - startX);
+                this.distanceToTarget = Math.hypot(targetX - startX, targetY - startY);
+                this.distanceTraveled = 0;
+                this.history = [];
+                this.historyLimit = 15;
+                this.trailFrequency = 0;
+                this.customOnExplode = customOnExplode; // callback for special triggers
+            }
+
+            update() {
+                this.history.push({ x: this.x, y: this.y });
+                if (this.history.length > this.historyLimit) {
+                    this.history.shift();
+                }
+
+                const vx = Math.cos(this.angle) * this.speed;
+                const vy = Math.sin(this.angle) * this.speed;
+                
+                this.x += vx;
+                this.y += vy;
+                this.distanceTraveled += Math.hypot(vx, vy);
+
+                if (this.trailFrequency % 15 === 0) {
+                    this.x += (Math.random() - 0.5) * 2;
+                }
+                this.trailFrequency++;
+
+                if (this.distanceTraveled >= this.distanceToTarget) {
+                    this.explode();
+                    return false; // delete rocket
+                }
+                return true;
+            }
+
+            draw() {
+                ctx.beginPath();
+                if (this.history.length > 0) {
+                    ctx.moveTo(this.history[0].x, this.history[0].y);
+                    for (let i = 1; i < this.history.length; i++) {
+                        ctx.lineTo(this.history[i].x, this.history[i].y);
+                    }
+                } else {
+                    ctx.moveTo(this.x, this.y);
+                }
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                if (Math.random() > 0.4) {
+                    state.particles.push(new Particle(
+                        this.x, 
+                        this.y, 
+                        (Math.random() - 0.5) * 2, 
+                        (Math.random() - 0.2) * 1 + 1, 
+                        this.color, 
+                        0.03, 
+                        true  
+                    ));
+                }
+            }
+
+            explode() {
+                Sound.playExplosion(1.0);
+                
+                state.ambientFlops.push({
+                    color: this.color,
+                    alpha: 0.15,
+                    decay: 0.015
+                });
+
+                const count = state.particleDensity;
+                let baseHue = 0;
+                const hueMatch = this.color.match(/\d+/);
+                if (hueMatch) {
+                    baseHue = parseFloat(hueMatch[0]);
+                }
+
+                if (this.shape === 'star') {
+                    const points = 5;
+                    for (let i = 0; i < count; i++) {
+                        const angle = (i / count) * Math.PI * 2;
+                        const r = (i % 2 === 0 ? 1 : 0.4) * (6 + Math.random() * 4);
+                        const vx = Math.cos(angle) * r;
+                        const vy = Math.sin(angle) * r;
+                        const hue = (baseHue + (Math.random() - 0.5) * 30) % 360;
+                        const col = `hsl(${hue}, 100%, 70%)`;
+                        state.particles.push(new Particle(this.targetX, this.targetY, vx, vy, col));
+                    }
+                } else if (this.shape === 'ring') {
+                    for (let i = 0; i < count; i++) {
+                        const angle = (i / count) * Math.PI * 2;
+                        const ring = Math.random() > 0.5 ? 6 : 10;
+                        const speedMod = ring + (Math.random() - 0.5) * 0.5;
+                        const vx = Math.cos(angle) * speedMod;
+                        const vy = Math.sin(angle) * speedMod;
+                        const hue = (baseHue + (Math.random() - 0.5) * 15) % 360;
+                        const col = `hsl(${hue}, 100%, 70%)`;
+                        state.particles.push(new Particle(this.targetX, this.targetY, vx, vy, col));
+                    }
+                } else if (this.shape === 'heart') {
+                    for (let i = 0; i < count; i++) {
+                        const t = (i / count) * Math.PI * 2;
+                        const xFactor = 16 * Math.pow(Math.sin(t), 3);
+                        const yFactor = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+                        const scale = 0.5 + Math.random() * 0.15;
+                        const vx = xFactor * scale;
+                        const vy = -yFactor * scale; 
+                        const col = `hsl(${(baseHue + 340) % 360}, 100%, 65%)`; 
+                        state.particles.push(new Particle(this.targetX, this.targetY, vx, vy, col));
+                    }
+                } else {
+                    for (let i = 0; i < count; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const velocity = Math.random() * 8 + 2;
+                        const vx = Math.cos(angle) * velocity;
+                        const vy = Math.sin(angle) * velocity;
+                        const hue = (baseHue + (Math.random() - 0.5) * 40) % 360;
+                        const col = `hsl(${hue}, 100%, 65%)`;
+                        state.particles.push(new Particle(this.targetX, this.targetY, vx, vy, col));
+                    }
+                }
+
+                // If specialized hook exists, trigger it (e.g. Wish blessing display)
+                if (this.customOnExplode) {
+                    this.customOnExplode(this.targetX, this.targetY);
+                }
+            }
+        }
+
+        class Particle {
+            constructor(x, y, vx, vy, color, decay, isTrail = false) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.alpha = 1.0;
+                this.decay = decay || 0.012 + Math.random() * 0.015;
+                this.isTrail = isTrail;
+                this.friction = 0.96;
+                this.gravity = 0.12 * state.gravityMultiplier;
+                this.sparkleChance = Math.random();
+            }
+
+            update() {
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.vy += this.gravity;
+                
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                this.alpha -= this.decay;
+                return this.alpha > 0;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                
+                if (!this.isTrail && this.sparkleChance > 0.6 && this.alpha < 0.6) {
+                    ctx.fillStyle = Math.random() > 0.5 ? '#fff' : this.color;
+                    ctx.arc(this.x, this.y, 1.2, 0, Math.PI * 2);
+                } else {
+                    ctx.fillStyle = this.color;
+                    ctx.arc(this.x, this.y, this.isTrail ? 1 : 2, 0, Math.PI * 2);
+                }
+                
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Floating Text representation in the Canvas
+        class FloatingText {
+            constructor(x, y, text, color) {
+                this.x = x;
+                this.y = y;
+                this.text = text;
+                this.color = color;
+                this.alpha = 1.0;
+                this.scale = 0.5;
+                this.vy = -0.3; // subtle upward drift
+            }
+
+            update() {
+                this.y += this.vy;
+                this.alpha -= 0.004; // slow romantic fade
+                if (this.scale < 1.0) {
+                    this.scale += 0.04;
+                }
+                return this.alpha > 0;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.translate(this.x, this.y);
+                ctx.scale(this.scale, this.scale);
+                ctx.font = 'bold 16px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                
+                // Outer Blur/Shadow effect
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(this.text, 0, 0);
+                
+                ctx.restore();
+            }
+        }
+
+        // ----------------------------------------------------
+        // Aesthetic Backdrops (Canvas Rendered Silhouettes)
+        // ----------------------------------------------------
+        function drawBackdrop() {
+            if (state.backdrop === 'none') return;
+
+            ctx.save();
+            
+            if (state.backdrop === 'city') {
+                const count = 15;
+                const slice = canvas.width / count;
+                ctx.fillStyle = '#06060c';
+                
+                let glow = ctx.createLinearGradient(0, canvas.height - 200, 0, canvas.height);
+                glow.addColorStop(0, 'rgba(10, 10, 30, 0)');
+                glow.addColorStop(1, 'rgba(15, 10, 35, 0.4)');
+                ctx.fillStyle = glow;
+                ctx.fillRect(0, canvas.height - 200, canvas.width, 200);
+
+                ctx.fillStyle = 'rgba(4, 4, 10, 0.95)';
+                for (let i = 0; i < count + 1; i++) {
+                    const x = i * slice;
+                    const height = 100 + Math.abs(Math.sin(i * 1234.56)) * 140;
+                    ctx.fillRect(x - 5, canvas.height - height, slice + 10, height);
+                    
+                    ctx.fillStyle = 'rgba(230, 220, 180, 0.1)';
+                    for (let wx = x + 10; wx < x + slice - 10; wx += 14) {
+                        for (let wy = canvas.height - height + 15; wy < canvas.height - 10; wy += 22) {
+                            if (Math.sin(wx * wy) > -0.2) { 
+                                ctx.fillRect(wx, wy, 4, 7);
+                            }
+                        }
+                    }
+                    ctx.fillStyle = 'rgba(4, 4, 10, 0.95)';
+                }
+            } else if (state.backdrop === 'forest') {
+                ctx.fillStyle = '#030a05';
+                const count = 40;
+                const widthStep = canvas.width / count;
+                
+                for (let i = 0; i <= count; i++) {
+                    const x = i * widthStep;
+                    const height = 80 + Math.abs(Math.sin(i * 987.65)) * 90;
+                    const y = canvas.height - height;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 15, canvas.height);
+                    ctx.lineTo(x + 15, canvas.height);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x, y + 20);
+                    ctx.lineTo(x - 25, y + 40);
+                    ctx.lineTo(x + 25, y + 40);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        // ----------------------------------------------------
+        // Animation Loop & Render Pipeline
+        // ----------------------------------------------------
+        function animate() {
+            requestAnimationFrame(animate);
+
+            ctx.fillStyle = 'rgba(2, 2, 5, 0.15)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            state.ambientFlops = state.ambientFlops.filter(flop => {
+                ctx.save();
+                ctx.fillStyle = flop.color;
+                ctx.globalAlpha = flop.alpha;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.restore();
+                
+                flop.alpha -= flop.decay;
+                return flop.alpha > 0;
+            });
+
+            drawBackdrop();
+
+            state.rockets = state.rockets.filter(rocket => {
+                const alive = rocket.update();
+                if (alive) {
+                    rocket.draw();
+                }
+                return alive;
+            });
+
+            state.particles = state.particles.filter(particle => {
+                const alive = particle.update();
+                if (alive) {
+                    particle.draw();
+                }
+                return alive;
+            });
+
+            // Update & Render floating text blessings
+            state.floatingTexts = state.floatingTexts.filter(textObj => {
+                const alive = textObj.update();
+                if (alive) {
+                    textObj.draw();
+                }
+                return alive;
+            });
+
+            if (state.autoShow && Math.random() < 0.035) {
+                triggerRandomShowcase();
+            }
+        }
+
+        function launchRocket(targetX, targetY, color = null, shape = null, onExplode = null) {
+            initAudio();
+            Sound.playLaunch();
+            
+            const startX = targetX + (Math.random() - 0.5) * 100;
+            const startY = canvas.height;
+            const finalColor = color || `hsl(${Math.random() * 360}, 100%, 65%)`;
+            const finalShape = shape || state.currentShape;
+            
+            state.rockets.push(new Rocket(startX, startY, targetX, targetY, finalColor, finalShape, onExplode));
+        }
+
+        function triggerRandomShowcase() {
+            const rx = Math.random() * canvas.width * 0.8 + canvas.width * 0.1;
+            const ry = Math.random() * canvas.height * 0.4 + canvas.height * 0.15;
+            
+            const shapes = ['classic', 'star', 'ring', 'heart'];
+            const randomShape = shapes[Math.floor(Math.random() * shapes.length)];
+            
+            initAudio();
+            Sound.playLaunch();
+            
+            const startX = rx + (Math.random() - 0.5) * 80;
+            const startY = canvas.height;
+            const randomColor = `hsl(${Math.random() * 360}, 100%, 65%)`;
+            
+            state.rockets.push(new Rocket(startX, startY, rx, ry, randomColor, randomShape));
+        }
+
+        // ----------------------------------------------------
+        // Gemini API Gateway (with Exponential Backoff)
+        // ----------------------------------------------------
+        async function fetchGeminiWithRetry(prompt, systemInstruction = "", responseSchema = null, retries = 5) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            if (systemInstruction) {
+                payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+            }
+
+            if (responseSchema) {
+                payload.generationConfig = {
+                    responseMimeType: "application/json",
+                    responseSchema: responseSchema
+                };
+            }
+
+            let delay = 1000;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        return await response.json();
+                    }
+
+                    if (response.status === 429 || response.status >= 500) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    throw new Error(`Gemini API Error Status: ${response.status}`);
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // ----------------------------------------------------
+        // LLM Feature 1: AI Choreographer System
+        // ----------------------------------------------------
+        async function composeAICoreography(theme) {
+            const systemPrompt = `You are a master pyrotechnician and theatrical director. Your task is to translate any user theme, mood, emotion, or creative prompt into a detailed, structured, stunning firework display. 
+            Select distinct, contrasting HSL colors that perfectly represent the mood. 
+            Choose unique shape geometries, horizontal offsets, and logical delays so the show plays out beautifully. 
+            Do not use duplicate repetitive colors; make it artistic. Ensure delay from previous firework ranges from 400ms to 2000ms. Keep the show concise: 5 to 8 fireworks.`;
+
+            const schema = {
+                type: "OBJECT",
+                properties: {
+                    title: { type: "STRING", description: "Vibrant name of the show" },
+                    description: { type: "STRING", description: "Artistic summary of the show's mood and theme" },
+                    fireworks: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                delay: { type: "INTEGER", description: "Delay in milliseconds since the previous firework exploded, between 400 and 2000" },
+                                x_pct: { type: "INTEGER", description: "Horizontal spawn point percentage across the screen (15 to 85)" },
+                                y_pct: { type: "INTEGER", description: "Vertical altitude height percentage (25 to 65)" },
+                                color: { type: "STRING", description: "Valid CSS HSL color, e.g., 'hsl(210, 100%, 65%)'" },
+                                shape: { type: "STRING", description: "Must be exactly one of: 'classic', 'star', 'ring', 'heart'" },
+                                name: { type: "STRING", description: "A poetic, short 2-3 word name for this specific burst" }
+                            },
+                            required: ["delay", "x_pct", "y_pct", "color", "shape", "name"]
+                        }
+                    }
+                },
+                required: ["title", "description", "fireworks"]
+            };
+
+            try {
+                const data = await fetchGeminiWithRetry(`Create a curated firework sequence for this theme: "${theme}"`, systemPrompt, schema);
+                const generatedShow = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+                if (generatedShow && generatedShow.fireworks) {
+                    playAIShow(generatedShow);
+                }
+            } catch (error) {
+                console.error(error);
+                showHUDNotification("Error Designing Show", "The cosmic connection timed out. Try again!");
+            }
+        }
+
+        function playAIShow(showData) {
+            const hud = document.getElementById('aiShowHUD');
+            const hudTitle = document.getElementById('hudShowTitle');
+            const hudDesc = document.getElementById('hudShowDesc');
+            const hudBurst = document.getElementById('hudBurstName');
+
+            hudTitle.innerText = showData.title;
+            hudDesc.innerText = showData.description;
+            hud.classList.remove('hidden');
+
+            let currentIdx = 0;
+
+            function runNext() {
+                if (currentIdx >= showData.fireworks.length) {
+                    // Show completed
+                    setTimeout(() => {
+                        hud.classList.add('hidden');
+                    }, 4000);
+                    return;
+                }
+
+                const fw = showData.fireworks[currentIdx];
+                const x = (fw.x_pct / 100) * canvas.width;
+                const y = (fw.y_pct / 100) * canvas.height;
+
+                hudBurst.innerText = `"${fw.name}" [${fw.shape.toUpperCase()}]`;
+
+                launchRocket(x, y, fw.color, fw.shape);
+
+                currentIdx++;
+                const nextDelay = currentIdx < showData.fireworks.length ? showData.fireworks[currentIdx].delay : 1000;
+                setTimeout(runNext, nextDelay);
+            }
+
+            runNext();
+        }
+
+        function showHUDNotification(title, message) {
+            const hud = document.getElementById('aiShowHUD');
+            const hudTitle = document.getElementById('hudShowTitle');
+            const hudDesc = document.getElementById('hudShowDesc');
+            document.getElementById('hudActiveBurst').classList.add('hidden');
+
+            hudTitle.innerText = title;
+            hudDesc.innerText = message;
+            hud.classList.remove('hidden');
+
+            setTimeout(() => {
+                hud.classList.add('hidden');
+                document.getElementById('hudActiveBurst').classList.remove('hidden');
+            }, 5000);
+        }
+
+        // ----------------------------------------------------
+        // LLM Feature 2: AI Wishing Well System
+        // ----------------------------------------------------
+        async function processWishAndLaunch(wishText) {
+            const systemPrompt = `You are an ancient, magical cosmic wishing well. You interpret human desires, dreams, and hopes, and transform them into gorgeous symbolic fireworks. 
+            Analyze the emotional context of the wish. Choose:
+            - A symbolic HSL color (e.g., golden hsl(45, 100%, 65%) for wealth, deep rose/magenta for romance, cosmic purple/indigo for mystery, emerald green for health/growth).
+            - A burst shape (must be exactly 'classic', 'star', 'ring', or 'heart').
+            - Generate a deep, comforting, poetic cosmic response or blessing of exactly 4 to 8 words. Do not exceed 8 words.`;
+
+            const schema = {
+                type: "OBJECT",
+                properties: {
+                    color: { type: "STRING", description: "Symbolic CSS HSL color code" },
+                    shape: { type: "STRING", description: "A shape matching the emotion: classic, star, ring, or heart" },
+                    blessing: { type: "STRING", description: "Poetic cosmic blessing representing the dream, strictly under 8 words" }
+                },
+                required: ["color", "shape", "blessing"]
+            };
+
+            try {
+                const data = await fetchGeminiWithRetry(`Interpret this wish and bless it: "${wishText}"`, systemPrompt, schema);
+                const response = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+                
+                if (response && response.blessing) {
+                    // Launch the special rocket
+                    const targetX = canvas.width / 2 + (Math.random() - 0.5) * (canvas.width * 0.4);
+                    const targetY = canvas.height * 0.35 + (Math.random() - 0.5) * 50;
+
+                    launchRocket(targetX, targetY, response.color, response.shape, (explodeX, explodeY) => {
+                        // On explosion, draw floating text blessing
+                        state.floatingTexts.push(new FloatingText(explodeX, explodeY, response.blessing, response.color));
+                    });
+                }
+            } catch (err) {
+                console.error(err);
+                // Fallback local launch if LLM fails
+                launchRocket(canvas.width / 2, canvas.height * 0.3);
+            }
+        }
+
+        // ----------------------------------------------------
+        // Interaction & Event Listeners
+        // ----------------------------------------------------
+        
+        window.addEventListener('pointerdown', (e) => {
+            const footer = document.querySelector('footer');
+            const header = document.querySelector('header');
+            if (footer.contains(e.target) || header.contains(e.target) || document.getElementById('audioConsentOverlay').contains(e.target)) {
+                return;
+            }
+            launchRocket(e.clientX, e.clientY);
+        });
+
+        // Consent Screen Handler
+        const overlay = document.getElementById('audioConsentOverlay');
+        document.getElementById('btnAcceptAudio').addEventListener('click', () => {
+            state.soundEnabled = true;
+            initAudio();
+            overlay.classList.add('hidden');
+            setTimeout(() => launchRocket(canvas.width / 2, canvas.height * 0.35), 300);
+        });
+
+        document.getElementById('btnDeclineAudio').addEventListener('click', () => {
+            state.soundEnabled = false;
+            overlay.classList.add('hidden');
+        });
+
+        // Tab Switcher Mechanics
+        const tabManual = document.getElementById('tabManual');
+        const tabAI = document.getElementById('tabAI');
+        const panelManual = document.getElementById('panelManual');
+        const panelAI = document.getElementById('panelAI');
+
+        tabManual.addEventListener('click', () => {
+            tabManual.className = "text-sm font-semibold text-white border-b-2 border-violet-500 pb-2 px-1 transition-all";
+            tabAI.className = "text-sm font-semibold text-slate-400 hover:text-white pb-2 px-1 transition-all flex items-center gap-1.5";
+            panelManual.classList.remove('hidden');
+            panelAI.classList.add('hidden');
+        });
+
+        tabAI.addEventListener('click', () => {
+            tabAI.className = "text-sm font-semibold text-white border-b-2 border-violet-500 pb-2 px-1 transition-all flex items-center gap-1.5";
+            tabManual.className = "text-sm font-semibold text-slate-400 hover:text-white pb-2 px-1 transition-all";
+            panelManual.classList.add('hidden');
+            panelAI.classList.remove('hidden');
+        });
+
+        // Shape Button Selectors
+        const shapeButtons = {
+            classic: document.getElementById('btnShapeClassic'),
+            star: document.getElementById('btnShapeStar'),
+            ring: document.getElementById('btnShapeRing'),
+            heart: document.getElementById('btnShapeHeart')
+        };
+
+        function selectShape(selectedKey) {
+            state.currentShape = selectedKey;
+            Object.keys(shapeButtons).forEach(key => {
+                const btn = shapeButtons[key];
+                if (key === selectedKey) {
+                    btn.className = "btn-shape bg-violet-600/20 border border-violet-500/50 text-violet-300 hover:bg-violet-600/30 text-xs py-2 px-3 rounded-xl transition-all duration-200 font-medium active:scale-95";
+                } else {
+                    btn.className = "btn-shape bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 text-xs py-2 px-3 rounded-xl transition-all duration-200 font-medium active:scale-95";
+                }
+            });
+        }
+
+        shapeButtons.classic.addEventListener('click', () => selectShape('classic'));
+        shapeButtons.star.addEventListener('click', () => selectShape('star'));
+        shapeButtons.ring.addEventListener('click', () => selectShape('ring'));
+        shapeButtons.heart.addEventListener('click', () => selectShape('heart'));
+
+        // Particle Slider
+        const sliderParticle = document.getElementById('sliderParticleCount');
+        const valParticle = document.getElementById('valParticleCount');
+        sliderParticle.addEventListener('input', (e) => {
+            state.particleDensity = parseInt(e.target.value);
+            valParticle.innerText = state.particleDensity;
+        });
+
+        // Gravity Slider
+        const sliderGravity = document.getElementById('sliderGravity');
+        const valGravity = document.getElementById('valGravity');
+        sliderGravity.addEventListener('input', (e) => {
+            const rawVal = parseFloat(e.target.value);
+            state.gravityMultiplier = rawVal / 100.0;
+            valGravity.innerText = state.gravityMultiplier.toFixed(1) + "x";
+        });
+
+        // Quick mute toggle
+        const quickMuteBtn = document.getElementById('quickMuteBtn');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+
+        quickMuteBtn.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            if (state.soundEnabled) {
+                initAudio();
+                soundOnIcon.classList.remove('hidden');
+                soundOffIcon.classList.add('hidden');
+            } else {
+                soundOnIcon.classList.add('hidden');
+                soundOffIcon.classList.remove('hidden');
+            }
+        });
+
+        // Auto show toggle switches
+        const toggleAutoShow = document.getElementById('toggleAutoShow');
+        const toggleAutoShowKnob = document.getElementById('toggleAutoShowKnob');
+        toggleAutoShow.addEventListener('click', () => {
+            state.autoShow = !state.autoShow;
+            if (state.autoShow) {
+                toggleAutoShow.classList.remove('bg-slate-700');
+                toggleAutoShow.classList.add('bg-violet-600');
+                toggleAutoShowKnob.classList.remove('translate-x-0');
+                toggleAutoShowKnob.classList.add('translate-x-5');
+            } else {
+                toggleAutoShow.classList.remove('bg-violet-600');
+                toggleAutoShow.classList.add('bg-slate-700');
+                toggleAutoShowKnob.classList.remove('translate-x-5');
+                toggleAutoShowKnob.classList.add('translate-x-0');
+            }
+        });
+
+        // Backdrop selector
+        const selectBackdrop = document.getElementById('selectBackdrop');
+        selectBackdrop.addEventListener('change', (e) => {
+            state.backdrop = e.target.value;
+        });
+
+        // Clear Canvas
+        document.getElementById('btnClearCanvas').addEventListener('click', () => {
+            state.rockets = [];
+            state.particles = [];
+            state.ambientFlops = [];
+            state.floatingTexts = [];
+        });
+
+        // Grand Finale trigger
+        document.getElementById('btnTriggerFinale').addEventListener('click', () => {
+            initAudio();
+            let count = 0;
+            const timer = setInterval(() => {
+                const rx = Math.random() * canvas.width * 0.8 + canvas.width * 0.1;
+                const ry = Math.random() * canvas.height * 0.5 + canvas.height * 0.1;
+                launchRocket(rx, ry);
+                count++;
+                if (count >= 15) {
+                    clearInterval(timer);
+                }
+            }, 180);
+        });
+
+        // ----------------------------------------------------
+        // AI Integration UI Triggers
+        // ----------------------------------------------------
+
+        // Trigger AI Choreographer Button
+        const btnComposeChoreography = document.getElementById('btnComposeChoreography');
+        const spinnerChoreography = document.getElementById('spinnerChoreography');
+        const btnComposeText = document.getElementById('btnComposeText');
+        const choreographyInput = document.getElementById('aiChoreographyInput');
+
+        btnComposeChoreography.addEventListener('click', async () => {
+            const value = choreographyInput.value.trim();
+            if (!value) return;
+
+            // Update loading UI state
+            btnComposeChoreography.disabled = true;
+            spinnerChoreography.classList.remove('hidden');
+            btnComposeText.innerText = "Designing Sky Show...";
+
+            await composeAICoreography(value);
+
+            // Revert UI state
+            btnComposeChoreography.disabled = false;
+            spinnerChoreography.classList.add('hidden');
+            btnComposeText.innerText = "✨ Compose AI Choreography";
+        });
+
+        // Trigger Wishing Well Button
+        const btnLaunchWish = document.getElementById('btnLaunchWish');
+        const spinnerWish = document.getElementById('spinnerWish');
+        const btnWishText = document.getElementById('btnWishText');
+        const wishInput = document.getElementById('aiWishInput');
+
+        btnLaunchWish.addEventListener('click', async () => {
+            const value = wishInput.value.trim();
+            if (!value) return;
+
+            // Update loading UI state
+            btnLaunchWish.disabled = true;
+            spinnerWish.classList.remove('hidden');
+            btnWishText.innerText = "Synthesizing Blessing...";
+
+            await processWishAndLaunch(value);
+
+            // Revert UI state
+            btnLaunchWish.disabled = false;
+            spinnerWish.classList.add('hidden');
+            btnWishText.innerText = "✨ Launch Wish Rocket";
+            wishInput.value = ""; // clear wish input
+        });
+
+        // Start animation pipeline
+        window.onload = function() {
+            animate();
+        };
+
+    </script>
+</body>
+</html>
